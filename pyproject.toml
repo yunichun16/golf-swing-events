@@ -1,0 +1,31 @@
+[project]
+name = "swingseq"
+version = "0.1.0"
+description = "Golf swing event detection from video (GolfDB), in PyTorch"
+readme = "README.md"
+authors = [
+    { name = "yunichun16", email = "yunichun16@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "gradio>=6.33.0",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "opencv-python-headless>=5.1.0.95",
+    "scipy>=1.18.1",
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
+]
+
+[project.scripts]
+swingseq-train = "swingseq.train:main"
+swingseq-eval = "swingseq.evaluate:main"
+
+[build-system]
+requires = ["uv_build>=0.12.19,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

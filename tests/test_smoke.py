@@ -1,0 +1,57 @@
+"""End-to-end check on tiny synthetic clips: data -> model -> loss -> PCE."""
+
+import cv2
+import numpy as np
+import torch
+
+from swingseq.data import NO_EVENT, NUM_EVENTS, GolfDB, frame_labels
+from swingseq.evaluate import correct_events, evaluate, tolerance
+from swingseq.model import SwingEventNet
+
+
+def make_clip(path, frames=40, size=64):
+    w = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 30, (size, size))
+    rng = np.random.default_rng(0)
+    for _ in range(frames):
+        w.write(rng.integers(0, 255, (size, size, 3), dtype=np.uint8))
+    w.release()
+
+
+def records(tmp_path, n=2):
+    recs = []
+    for i in range(n):
+        make_clip(tmp_path / f"{i}.mp4")
+        recs.append({"id": i, "events": [0, 4, 8, 12, 16, 20, 24, 28, 32, 39], "split": 1})
+    return recs
+
+
+def test_frame_labels():
+    labels = frame_labels([0, 4, 8, 12, 16, 20, 24, 28, 32, 39], 40)
+    assert (labels != NO_EVENT).sum() == NUM_EVENTS
+    assert labels[4] == 0 and labels[32] == 7
+
+
+def test_pce_perfect_and_wrong():
+    events = [0, 4, 8, 12, 16, 20, 24, 28, 32, 39]
+    probs = np.zeros((40, NUM_EVENTS + 1))
+    for cls, f in enumerate(events[1:-1]):
+        probs[f, cls] = 1
+    assert tolerance(events) == 1
+    assert correct_events(probs, events).all()
+    assert not correct_events(np.roll(probs, 3, axis=0), events).any()
+
+
+def test_train_step_and_eval(tmp_path):
+    recs = records(tmp_path)
+    ds = GolfDB(recs, tmp_path, seq_len=16, train=True, flip=True)
+    item = ds[0]
+    assert item["frames"].shape == (16, 3, 64, 64)
+
+    for temporal in ["lstm", "transformer", "none"]:
+        model = SwingEventNet(temporal=temporal, hidden=32, pretrained=False)
+        logits = model(item["frames"].unsqueeze(0))
+        assert logits.shape == (1, 16, NUM_EVENTS + 1)
+        torch.nn.functional.cross_entropy(logits[0], item["labels"]).backward()
+
+    result = evaluate(model, recs, tmp_path, torch.device("cpu"), seq_len=16)
+    assert 0 <= result["pce"] <= 1 and result["videos"] == 2
