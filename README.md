@@ -29,7 +29,11 @@ Known label oddity: video 677 has Impact one frame after Mid-follow-through.
 
 Validation on GolfDB split 1 (350 clips). Full training histories are in `results/`.
 
-| Run | Iterations x batch | PCE |
-|---|---|---|
-| baseline (MobileNetV2 + bi-LSTM, no augmentation) | 11,000 x 4 | 71.9% |
-| GolfDB repo reference, same setting | 2,000 x 22 | 71.5% |
+| Run | Training | PCE (as trained) | PCE (whole-clip context + ordered decoding) |
+|---|---|---|---|
+| baseline (MobileNetV2 + bi-LSTM, no augmentation) | 11,000 x 4 | 71.9% | 73.4% |
+| + flip and affine augmentation | 11,000 x 4 | 73.2% | 74.5% |
+| GolfDB repo reference, no augmentation | 2,000 x 22 | 71.5% | - |
+| GolfDB paper, with augmentation | 2,000 x 22 | 76.1% | - |
+
+Single seed per run. Error breakdowns: `uv run python -m swingseq.analyze runs/<name>/model.pt`.
