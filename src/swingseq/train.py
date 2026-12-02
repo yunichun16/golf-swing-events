@@ -17,6 +17,11 @@ from .evaluate import evaluate, pick_device
 from .model import SwingEventNet
 
 
+def _seed_worker(worker_id: int) -> None:
+    # Each worker needs its own numpy seed, or all workers pick the same windows.
+    np.random.seed(torch.initial_seed() % 2**32)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--name", default="baseline", help="run name; outputs go to runs/<name>/")
@@ -27,10 +32,11 @@ def main() -> None:
     p.add_argument("--hidden", type=int, default=256)
     p.add_argument("--layers", type=int, default=1)
     p.add_argument("--freeze-backbone", action="store_true")
+    p.add_argument("--freeze-layers", type=int, default=10, help="backbone blocks kept fixed")
     p.add_argument("--no-pretrained", action="store_true")
     p.add_argument("--flip", action="store_true", help="random horizontal flip")
     p.add_argument("--seq-len", type=int, default=64)
-    p.add_argument("--batch-size", type=int, default=8)
+    p.add_argument("--batch-size", type=int, default=4)
     p.add_argument("--iterations", type=int, default=2000)
     p.add_argument("--lr", type=float, default=1e-3)
     p.add_argument("--workers", type=int, default=4)
@@ -59,7 +65,7 @@ def main() -> None:
         num_workers=args.workers,
         drop_last=True,
         persistent_workers=args.workers > 0,
-        worker_init_fn=lambda w: np.random.seed(args.seed * 1000 + w),
+        worker_init_fn=_seed_worker,
     )
 
     model_args = dict(
@@ -67,6 +73,7 @@ def main() -> None:
         hidden=args.hidden,
         layers=args.layers,
         freeze_backbone=args.freeze_backbone,
+        freeze_layers=args.freeze_layers,
     )
     model = SwingEventNet(pretrained=not args.no_pretrained, **model_args).to(device)
 

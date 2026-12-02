@@ -12,7 +12,13 @@ MobileNetV2 + temporal model trained in PyTorch on GolfDB.
 ## Data
 
 GolfDB (McNally et al., CVPR Workshops 2019, https://github.com/wmcnally/golfdb,
-CC BY-NC 4.0). Data is not stored in this repo; see `data/` instructions (to come).
+CC BY-NC 4.0). Data is not stored in this repo. To set it up:
+
+1. Download `data/golfDB.mat` from the GolfDB repo into `data/raw/`.
+2. Download `videos_160.zip` (667 MB, linked in the GolfDB README) and unzip it to `data/videos_160/`.
+3. Run `uv run python -m swingseq.prepare` to build `data/annotations.json` and check the clips.
+
+Known label oddity: video 677 has Impact one frame after Mid-follow-through.
 
 ## Train and evaluate
 

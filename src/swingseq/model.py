@@ -23,6 +23,7 @@ class SwingEventNet(nn.Module):
         layers: int = 1,
         pretrained: bool = True,
         freeze_backbone: bool = False,
+        freeze_layers: int = 10,
         dropout: float = 0.5,
         max_len: int = 2048,
     ):
@@ -30,10 +31,11 @@ class SwingEventNet(nn.Module):
         weights = MobileNet_V2_Weights.IMAGENET1K_V2 if pretrained else None
         self.backbone = mobilenet_v2(weights=weights).features
         feat = 1280
-        if freeze_backbone:
-            for p in self.backbone.parameters():
-                p.requires_grad = False
-        self.freeze_backbone = freeze_backbone
+        # The first `freeze_layers` backbone blocks stay fixed (10 in the GolfDB
+        # paper). They hold the largest activations, so this also saves memory.
+        self.frozen = len(self.backbone) if freeze_backbone else min(freeze_layers, len(self.backbone))
+        for p in self.backbone[: self.frozen].parameters():
+            p.requires_grad = False
         self.drop = nn.Dropout(dropout)
         self.temporal_kind = temporal
 
@@ -58,16 +60,17 @@ class SwingEventNet(nn.Module):
 
     def train(self, mode: bool = True):
         super().train(mode)
-        if self.freeze_backbone:
-            self.backbone.eval()  # keep batch-norm statistics fixed
+        self.backbone[: self.frozen].eval()  # keep batch-norm statistics fixed
         return self
 
     def features(self, x: torch.Tensor) -> torch.Tensor:
         """(B, T, 3, H, W) -> (B, T, 1280)"""
         b, t = x.shape[:2]
-        with torch.set_grad_enabled(self.training and not self.freeze_backbone):
-            f = self.backbone(x.flatten(0, 1)).mean(dim=(2, 3))
-        return f.view(b, t, -1)
+        x = x.flatten(0, 1)
+        with torch.no_grad():
+            x = self.backbone[: self.frozen](x)
+        x = self.backbone[self.frozen :](x).mean(dim=(2, 3))
+        return x.view(b, t, -1)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """(B, T, 3, H, W) -> logits (B, T, 9)"""
