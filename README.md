@@ -9,6 +9,15 @@ MobileNetV2 + temporal model trained in PyTorch on GolfDB.
     uv sync
     uv run pytest          # smoke test on synthetic clips, no data needed
 
+## Demo
+
+    uv run swingseq-demo      # then open http://127.0.0.1:7860
+
+Upload a video of one swing and get the 8 key frames, their timestamps and the
+model's probability curves. Trained weights are included (`weights/swingnet-motion.pt`),
+so this works straight after `uv sync` with no data download. If GolfDB is set up
+(below), a second tab runs the model on held-out clips next to the human labels.
+
 ## Data
 
 GolfDB (McNally et al., CVPR Workshops 2019, https://github.com/wmcnally/golfdb,

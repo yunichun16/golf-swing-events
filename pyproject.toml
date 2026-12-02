@@ -20,6 +20,7 @@ dependencies = [
 [project.scripts]
 swingseq-train = "swingseq.train:main"
 swingseq-eval = "swingseq.evaluate:main"
+swingseq-demo = "swingseq.app:main"
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]

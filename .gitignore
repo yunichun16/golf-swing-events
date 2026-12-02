@@ -13,4 +13,5 @@ wheels/
 data/
 runs/
 *.pt
+!weights/*.pt
 .DS_Store
