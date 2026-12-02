@@ -53,5 +53,19 @@ def test_train_step_and_eval(tmp_path):
         assert logits.shape == (1, 16, NUM_EVENTS + 1)
         torch.nn.functional.cross_entropy(logits[0], item["labels"]).backward()
 
+    motion = SwingEventNet(hidden=32, pretrained=False, motion=True)
+    assert motion(item["frames"].unsqueeze(0)).shape == (1, 16, NUM_EVENTS + 1)
+
     result = evaluate(model, recs, tmp_path, torch.device("cpu"), seq_len=16)
     assert 0 <= result["pce"] <= 1 and result["videos"] == 2
+
+
+def test_frame_differences():
+    from swingseq.model import frame_differences
+
+    x = torch.arange(6.0).view(1, 6, 1, 1, 1).expand(1, 6, 3, 2, 2)
+    d = frame_differences(x)
+    assert d.shape == (1, 6, 6, 2, 2)
+    assert d[0, 0].abs().sum() == 0  # no earlier frame
+    assert (d[0, 5, :3] == 1).all() and (d[0, 5, 3:] == 4).all()
+    assert (d[0, 2, 3:] == 0).all()  # lag 4 not available yet

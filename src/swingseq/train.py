@@ -33,6 +33,7 @@ def main() -> None:
     p.add_argument("--layers", type=int, default=1)
     p.add_argument("--freeze-backbone", action="store_true")
     p.add_argument("--freeze-layers", type=int, default=10, help="backbone blocks kept fixed")
+    p.add_argument("--motion", action="store_true", help="add a frame-difference stream")
     p.add_argument("--no-pretrained", action="store_true")
     p.add_argument("--flip", action="store_true", help="random horizontal flip")
     p.add_argument("--affine", action="store_true", help="random small rotation, zoom and shift")
@@ -75,6 +76,7 @@ def main() -> None:
         layers=args.layers,
         freeze_backbone=args.freeze_backbone,
         freeze_layers=args.freeze_layers,
+        motion=args.motion,
     )
     model = SwingEventNet(pretrained=not args.no_pretrained, **model_args).to(device)
 
