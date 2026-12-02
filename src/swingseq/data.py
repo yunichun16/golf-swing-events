@@ -68,6 +68,25 @@ def frame_labels(events: list[int], num_frames: int) -> np.ndarray:
     return labels
 
 
+def soft_targets(events: list[int], num_frames: int, sigma: float) -> np.ndarray:
+    """Per-frame target distribution (T, 9): each event is a small Gaussian bump in time.
+
+    A hard label says one frame is the event and its near-identical neighbours are
+    not. Here neighbours share the credit, and "no event" takes whatever is left.
+    `sigma` is in units of the clip's scoring tolerance, so slow-motion clips,
+    where the same moment spans more frames, get proportionally wider bumps.
+    """
+    address, impact = events[1], events[6]
+    width = sigma * max(round((impact - address) / 30), 1)
+    t = np.arange(num_frames, dtype=np.float32)[:, None]
+    centres = np.clip(np.array(events[1:-1], dtype=np.float32), 0, num_frames - 1)[None, :]
+    bumps = np.exp(-((t - centres) ** 2) / (2 * width**2))
+    bumps[bumps < 0.01] = 0
+    total = bumps.sum(axis=1, keepdims=True)
+    bumps = bumps / np.maximum(total, 1)  # where events overlap, share one unit of probability
+    return np.concatenate([bumps, 1 - bumps.sum(axis=1, keepdims=True)], axis=1).astype(np.float32)
+
+
 def random_affine(frames: np.ndarray, degrees: float = 5.0, scale: float = 0.05, shift: float = 0.05) -> np.ndarray:
     """One random small rotation, zoom and shift, applied identically to every frame of a clip."""
     h, w = frames.shape[1:3]
@@ -95,6 +114,7 @@ class GolfDB(Dataset):
         train: bool = True,
         flip: bool = False,
         affine: bool = False,
+        label_sigma: float = 0.0,
     ):
         self.records = annotations
         self.video_dir = Path(video_dir)
@@ -102,6 +122,7 @@ class GolfDB(Dataset):
         self.train = train
         self.flip = flip
         self.affine = affine
+        self.label_sigma = label_sigma
 
     def __len__(self) -> int:
         return len(self.records)
@@ -110,19 +131,27 @@ class GolfDB(Dataset):
         rec = self.records[idx]
         frames = read_video(self.video_dir / f"{rec['id']}.mp4")
         labels = frame_labels(rec["events"], len(frames))
+        targets = None
+        if self.train and self.label_sigma > 0:
+            targets = soft_targets(rec["events"], len(frames), self.label_sigma)
         if self.train:
             start = np.random.randint(len(frames))
             idxs = (start + np.arange(self.seq_len)) % len(frames)
             frames, labels = frames[idxs], labels[idxs]
+            if targets is not None:
+                targets = targets[idxs]
             if self.flip and np.random.rand() < 0.5:
                 frames = frames[:, :, ::-1]
             if self.affine:
                 frames = random_affine(np.ascontiguousarray(frames))
-        return {
+        item = {
             "frames": frames_to_tensor(np.ascontiguousarray(frames)),
             "labels": torch.from_numpy(labels),
             "id": rec["id"],
         }
+        if targets is not None:
+            item["targets"] = torch.from_numpy(targets)
+        return item
 
 
 def split_records(annotations: list[dict], split: int) -> tuple[list[dict], list[dict]]:

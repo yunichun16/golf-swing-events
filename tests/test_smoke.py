@@ -69,3 +69,23 @@ def test_frame_differences():
     assert d[0, 0].abs().sum() == 0  # no earlier frame
     assert (d[0, 5, :3] == 1).all() and (d[0, 5, 3:] == 4).all()
     assert (d[0, 2, 3:] == 0).all()  # lag 4 not available yet
+
+
+def test_soft_targets_and_loss():
+    from swingseq.data import soft_targets
+    from swingseq.train import soft_cross_entropy
+
+    events = [0, 4, 8, 12, 16, 20, 24, 28, 32, 39]
+    y = soft_targets(events, 40, sigma=0.75)
+    assert y.shape == (40, NUM_EVENTS + 1)
+    assert np.allclose(y.sum(axis=1), 1, atol=1e-5) and (y >= 0).all()
+    assert y[4, 0] == 1 and 0 < y[5, 0] < 1 and y[36, NO_EVENT] == 1
+    assert (y[:, :NUM_EVENTS].argmax(axis=0) == np.array(events[1:-1])).all()
+
+    # with one-hot targets it matches PyTorch's weighted cross-entropy
+    logits = torch.randn(40, NUM_EVENTS + 1)
+    labels = torch.from_numpy(frame_labels(events, 40))
+    weights = torch.rand(NUM_EVENTS + 1) + 0.1
+    hard = torch.nn.functional.cross_entropy(logits, labels, weight=weights)
+    onehot = torch.nn.functional.one_hot(labels, NUM_EVENTS + 1).float()
+    assert torch.allclose(soft_cross_entropy(logits, onehot, weights), hard, atol=1e-5)

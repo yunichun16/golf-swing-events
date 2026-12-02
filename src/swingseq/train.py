@@ -22,6 +22,13 @@ def _seed_worker(worker_id: int) -> None:
     np.random.seed(torch.initial_seed() % 2**32)
 
 
+def soft_cross_entropy(logits: torch.Tensor, targets: torch.Tensor, weights: torch.Tensor) -> torch.Tensor:
+    """Class-weighted cross-entropy against a target distribution; equals the usual
+    weighted cross-entropy when the targets are one-hot."""
+    w = targets * weights
+    return -(w * torch.log_softmax(logits, dim=-1)).sum() / w.sum()
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--name", default="baseline", help="run name; outputs go to runs/<name>/")
@@ -37,6 +44,8 @@ def main() -> None:
     p.add_argument("--no-pretrained", action="store_true")
     p.add_argument("--flip", action="store_true", help="random horizontal flip")
     p.add_argument("--affine", action="store_true", help="random small rotation, zoom and shift")
+    p.add_argument("--label-sigma", type=float, default=0.0,
+                   help="soft labels: Gaussian width in units of the scoring tolerance (0 = hard labels)")
     p.add_argument("--seq-len", type=int, default=64)
     p.add_argument("--batch-size", type=int, default=4)
     p.add_argument("--iterations", type=int, default=2000)
@@ -61,7 +70,8 @@ def main() -> None:
         val_recs = val_recs[: args.val_limit]
 
     loader = DataLoader(
-        GolfDB(train_recs, args.videos, seq_len=args.seq_len, train=True, flip=args.flip, affine=args.affine),
+        GolfDB(train_recs, args.videos, seq_len=args.seq_len, train=True, flip=args.flip, affine=args.affine,
+               label_sigma=args.label_sigma),
         batch_size=args.batch_size,
         shuffle=True,
         num_workers=args.workers,
@@ -94,7 +104,10 @@ def main() -> None:
             model.train()
             frames = batch["frames"].to(device)
             labels = batch["labels"].to(device)
-            loss = criterion(model(frames).flatten(0, 1), labels.flatten())
+            if "targets" in batch:
+                loss = soft_cross_entropy(model(frames), batch["targets"].to(device), weights)
+            else:
+                loss = criterion(model(frames).flatten(0, 1), labels.flatten())
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
