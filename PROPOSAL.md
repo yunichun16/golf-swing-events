@@ -1,0 +1,37 @@
+# Proposal / progress report
+
+**Project:** Finding the key moments of a golf swing in video
+
+**Question.** Can a small video model locate the 8 standard events of a golf
+swing (address, toe-up, mid-backswing, top, mid-downswing, impact,
+mid-follow-through, finish) to within a frame or two, and which modelling
+choices matter most?
+
+**Data.** GolfDB (McNally et al., CVPR Workshops 2019): 1,400 labelled swing
+videos from YouTube, 160x160 pixels, mixed real-time and slow motion.
+https://github.com/wmcnally/golfdb
+
+**Model.** PyTorch. An ImageNet-pretrained MobileNetV2 reads each frame and a
+bidirectional LSTM reads the sequence, giving a 9-way prediction per frame
+(8 events or "no event"). I fine-tune it on GolfDB. The metric is the dataset's
+standard one, the percentage of events placed within a small tolerance (PCE).
+
+**Progress so far** (validation on split 1, 350 clips, one run each):
+
+| Model | PCE |
+|---|---|
+| Baseline, reproducing the paper's setting | 71.9% |
+| + flip and affine augmentation | 73.2% |
+| + motion input (frame differences) | 80.4% |
+
+An error analysis of the baseline showed that almost all the lost accuracy was
+on Address and Finish (about 20% each, against about 90% for the other six
+events). These are the moments where the golfer is nearly still, and they are
+defined by motion starting and stopping. Adding frame differences as a second
+input raised them to 42% and 45%.
+
+**Remaining work.** An ablation of the motion input, softer training labels for
+the ambiguous events, a web demo (upload a swing video, get the 8 key frames),
+and the report.
+
+**Tools.** Developed with Claude Code; all work is tracked in git.
