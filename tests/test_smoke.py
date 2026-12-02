@@ -43,7 +43,7 @@ def test_pce_perfect_and_wrong():
 
 def test_train_step_and_eval(tmp_path):
     recs = records(tmp_path)
-    ds = GolfDB(recs, tmp_path, seq_len=16, train=True, flip=True)
+    ds = GolfDB(recs, tmp_path, seq_len=16, train=True, flip=True, affine=True)
     item = ds[0]
     assert item["frames"].shape == (16, 3, 64, 64)
 

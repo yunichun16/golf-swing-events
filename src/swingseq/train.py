@@ -35,6 +35,7 @@ def main() -> None:
     p.add_argument("--freeze-layers", type=int, default=10, help="backbone blocks kept fixed")
     p.add_argument("--no-pretrained", action="store_true")
     p.add_argument("--flip", action="store_true", help="random horizontal flip")
+    p.add_argument("--affine", action="store_true", help="random small rotation, zoom and shift")
     p.add_argument("--seq-len", type=int, default=64)
     p.add_argument("--batch-size", type=int, default=4)
     p.add_argument("--iterations", type=int, default=2000)
@@ -59,7 +60,7 @@ def main() -> None:
         val_recs = val_recs[: args.val_limit]
 
     loader = DataLoader(
-        GolfDB(train_recs, args.videos, seq_len=args.seq_len, train=True, flip=args.flip),
+        GolfDB(train_recs, args.videos, seq_len=args.seq_len, train=True, flip=args.flip, affine=args.affine),
         batch_size=args.batch_size,
         shuffle=True,
         num_workers=args.workers,

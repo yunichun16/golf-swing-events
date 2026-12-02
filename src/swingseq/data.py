@@ -68,11 +68,22 @@ def frame_labels(events: list[int], num_frames: int) -> np.ndarray:
     return labels
 
 
+def random_affine(frames: np.ndarray, degrees: float = 5.0, scale: float = 0.05, shift: float = 0.05) -> np.ndarray:
+    """One random small rotation, zoom and shift, applied identically to every frame of a clip."""
+    h, w = frames.shape[1:3]
+    m = cv2.getRotationMatrix2D(
+        (w / 2, h / 2), np.random.uniform(-degrees, degrees), 1 + np.random.uniform(-scale, scale)
+    )
+    m[0, 2] += np.random.uniform(-shift, shift) * w
+    m[1, 2] += np.random.uniform(-shift, shift) * h
+    return np.stack([cv2.warpAffine(f, m, (w, h), borderMode=cv2.BORDER_REPLICATE) for f in frames])
+
+
 class GolfDB(Dataset):
     """Swing clips with per-frame event labels.
 
     train=True  -> a random window of `seq_len` frames (wrapping around the
-                   clip, as in the GolfDB paper), with optional horizontal flip.
+                   clip, as in the GolfDB paper), with optional horizontal flip and small affine jitter.
     train=False -> the whole clip, for evaluation.
     """
 
@@ -83,12 +94,14 @@ class GolfDB(Dataset):
         seq_len: int = 64,
         train: bool = True,
         flip: bool = False,
+        affine: bool = False,
     ):
         self.records = annotations
         self.video_dir = Path(video_dir)
         self.seq_len = seq_len
         self.train = train
         self.flip = flip
+        self.affine = affine
 
     def __len__(self) -> int:
         return len(self.records)
@@ -103,6 +116,8 @@ class GolfDB(Dataset):
             frames, labels = frames[idxs], labels[idxs]
             if self.flip and np.random.rand() < 0.5:
                 frames = frames[:, :, ::-1]
+            if self.affine:
+                frames = random_affine(np.ascontiguousarray(frames))
         return {
             "frames": frames_to_tensor(np.ascontiguousarray(frames)),
             "labels": torch.from_numpy(labels),
