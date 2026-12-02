@@ -24,3 +24,12 @@ Known label oddity: video 677 has Impact one frame after Mid-follow-through.
 
     uv run swingseq-train --name baseline
     uv run swingseq-eval runs/baseline/model.pt
+
+## Results
+
+Validation on GolfDB split 1 (350 clips). Full training histories are in `results/`.
+
+| Run | Iterations x batch | PCE |
+|---|---|---|
+| baseline (MobileNetV2 + bi-LSTM, no augmentation) | 11,000 x 4 | 71.9% |
+| GolfDB repo reference, same setting | 2,000 x 22 | 71.5% |
