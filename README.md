@@ -33,6 +33,7 @@ Validation on GolfDB split 1 (350 clips). Full training histories are in `result
 |---|---|---|---|
 | baseline (MobileNetV2 + bi-LSTM, no augmentation) | 11,000 x 4 | 71.9% | 73.4% |
 | + flip and affine augmentation | 11,000 x 4 | 73.2% | 74.5% |
+| + motion stream (frame differences at lags 1 and 4) | 11,000 x 4 | 80.4% | 81.8% |
 | GolfDB repo reference, no augmentation | 2,000 x 22 | 71.5% | - |
 | GolfDB paper, with augmentation | 2,000 x 22 | 76.1% | - |
 
