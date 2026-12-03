@@ -54,3 +54,7 @@ Validation on GolfDB split 1 (350 clips). Full training histories are in `result
 | GolfDB paper, with augmentation | 2,000 x 22 | 76.1% | - |
 
 Single seed per run. Error breakdowns: `uv run python -m swingseq.analyze runs/<name>/model.pt`.
+
+## Figures
+
+    uv run python -m swingseq.figures     # redraws figures/*.png from results/
