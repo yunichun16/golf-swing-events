@@ -44,6 +44,7 @@ Validation on GolfDB split 1 (350 clips). Full training histories are in `result
 | + flip and affine augmentation | 11,000 x 4 | 73.2% | 74.5% |
 | + motion stream (frame differences at lags 1 and 4), no augmentation | 11,000 x 4 | 77.3% | 78.7% |
 | + motion stream and augmentation | 11,000 x 4 | 80.4% | 81.8% |
+| + motion, augmentation and soft labels (sigma 0.75) | 11,000 x 4 | 76.6% | 77.9% |
 | GolfDB repo reference, no augmentation | 2,000 x 22 | 71.5% | - |
 | GolfDB paper, with augmentation | 2,000 x 22 | 76.1% | - |
 
