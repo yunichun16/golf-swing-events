@@ -21,11 +21,16 @@ so this works straight after `uv sync` with no data download. If GolfDB is set u
 ## Data
 
 GolfDB (McNally et al., CVPR Workshops 2019, https://github.com/wmcnally/golfdb,
-CC BY-NC 4.0). Data is not stored in this repo. To set it up:
+CC BY-NC 4.0). Data is not stored in this repo. One command fetches it:
 
-1. Download `data/golfDB.mat` from the GolfDB repo into `data/raw/`.
-2. Download `videos_160.zip` (667 MB, linked in the GolfDB README) and unzip it to `data/videos_160/`.
-3. Run `uv run python -m swingseq.prepare` to build `data/annotations.json` and check the clips.
+    uv run swingseq-data
+
+This downloads the labels from the GolfDB repo and the preprocessed 160x160 clips
+(about 700 MB) from the authors' Google Drive link, checks the archive holds only
+the 1,400 expected clips, unpacks it to `data/videos_160/` and builds
+`data/annotations.json`. It skips anything already present. If Google Drive
+refuses the download (it sometimes rate-limits popular files), the script says
+where to put a manually downloaded `videos_160.zip`.
 
 Known label oddity: video 677 has Impact one frame after Mid-follow-through.
 
