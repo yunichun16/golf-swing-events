@@ -1,0 +1,26 @@
+{
+  "name": "IMG_1604",
+  "frames": 228,
+  "fps": 30.126,
+  "event_names": [
+    "Address",
+    "Toe-up",
+    "Mid-backswing",
+    "Top",
+    "Mid-downswing",
+    "Impact",
+    "Mid-follow-through",
+    "Finish"
+  ],
+  "events": [
+    0,
+    128,
+    131,
+    138,
+    145,
+    146,
+    148,
+    159
+  ],
+  "model": null
+}

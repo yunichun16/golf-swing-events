@@ -1,0 +1,39 @@
+{
+  "name": "IMG_6681",
+  "frames": 186,
+  "fps": 30.0,
+  "event_names": [
+    "Address",
+    "Toe-up",
+    "Mid-backswing",
+    "Top",
+    "Mid-downswing",
+    "Impact",
+    "Mid-follow-through",
+    "Finish"
+  ],
+  "events": [
+    39,
+    50,
+    55,
+    61,
+    64,
+    68,
+    71,
+    85
+  ],
+  "model": {
+    "predicted": [
+      36,
+      49,
+      55,
+      60,
+      64,
+      68,
+      70,
+      80
+    ],
+    "tolerance": 1,
+    "auto_crop": true
+  }
+}

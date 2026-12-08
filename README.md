@@ -26,6 +26,11 @@ The demo's "Label a video" tab steps through a clip frame by frame (numbered the
 way the model counts them), lets you mark the 8 events, scores the model against
 your labels, and saves them to `labels/<name>.json`.
 
+    uv run python -m swingseq.label_eval --videos <folder with the videos>
+
+scores the model against every saved label file (the videos are matched by name
+and are not part of this repo).
+
 ## Data
 
 GolfDB (McNally et al., CVPR Workshops 2019, https://github.com/wmcnally/golfdb,

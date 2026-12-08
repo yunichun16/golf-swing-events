@@ -1,0 +1,26 @@
+{
+  "name": "IMG_9239",
+  "frames": 416,
+  "fps": 29.982,
+  "event_names": [
+    "Address",
+    "Toe-up",
+    "Mid-backswing",
+    "Top",
+    "Mid-downswing",
+    "Impact",
+    "Mid-follow-through",
+    "Finish"
+  ],
+  "events": [
+    327,
+    340,
+    343,
+    350,
+    360,
+    361,
+    364,
+    375
+  ],
+  "model": null
+}
