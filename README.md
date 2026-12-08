@@ -20,6 +20,12 @@ so this works straight after `uv sync` with no data download. With auto-crop on
 first; its weights (74 MB) are downloaded by torchvision on first use. If GolfDB is set up
 (below), a second tab runs the model on held-out clips next to the human labels.
 
+### Labelling your own clips
+
+The demo's "Label a video" tab steps through a clip frame by frame (numbered the
+way the model counts them), lets you mark the 8 events, scores the model against
+your labels, and saves them to `labels/<name>.json`.
+
 ## Data
 
 GolfDB (McNally et al., CVPR Workshops 2019, https://github.com/wmcnally/golfdb,

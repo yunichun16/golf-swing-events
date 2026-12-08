@@ -6,6 +6,9 @@
 from __future__ import annotations
 
 import argparse
+import json
+import re
+from functools import partial
 import tempfile
 from pathlib import Path
 
@@ -195,6 +198,149 @@ def on_sample(clip_id):
     return browser_preview(path), gallery, fig, table, info
 
 
+# ---- hand-labelling -------------------------------------------------------
+
+LABEL_SIDE = 480  # frames are shown at this size; numbering matches what the model sees
+LABEL_DIR = Path("labels")
+
+
+def label_rows(labels: list) -> list[list]:
+    return [[name, "" if v is None else v] for name, v in zip(EVENT_NAMES, labels)]
+
+
+def load_for_labelling(path):
+    """Decode the clip once, frame 0 first, exactly as the model's reader does."""
+    if not path:
+        raise gr.Error("Upload a video first.")
+    cap = cv2.VideoCapture(path)
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    frames = []
+    while len(frames) < MAX_FRAMES:
+        ok, frame = cap.read()
+        if not ok:
+            break
+        h, w = frame.shape[:2]
+        r = LABEL_SIDE / max(h, w)
+        frames.append(cv2.cvtColor(cv2.resize(frame, (round(w * r), round(h * r))), cv2.COLOR_BGR2RGB))
+    cap.release()
+    if len(frames) < NUM_EVENTS:
+        raise gr.Error("Could not read enough frames from that video.")
+    _state["label"] = {"path": path, "frames": frames, "fps": fps, "model": None}
+    labels = [None] * NUM_EVENTS
+    name = re.sub(r"[^A-Za-z0-9_-]+", "-", Path(path).stem).strip("-") or "clip"
+    info = f"{len(frames)} frames at {fps:.1f} frames per second. Frame numbers start at 0."
+    return gr.update(minimum=0, maximum=len(frames) - 1, value=0, interactive=True), frames[0], labels, label_rows(labels), name, info
+
+
+def show_frame(i):
+    frames = _state.get("label", {}).get("frames")
+    return frames[int(i)] if frames else None
+
+
+def step_frame(delta, i):
+    frames = _state.get("label", {}).get("frames") or [None]
+    return int(min(max(int(i) + delta, 0), len(frames) - 1))
+
+
+def mark_event(k, i, labels):
+    labels = list(labels)
+    labels[k] = int(i)
+    return labels, label_rows(labels)
+
+
+def checked_labels(labels) -> list[int]:
+    if "label" not in _state:
+        raise gr.Error("Load a video first.")
+    if any(v is None for v in labels):
+        missing = ", ".join(n for n, v in zip(EVENT_NAMES, labels) if v is None)
+        raise gr.Error(f"Still to label: {missing}.")
+    if any(b <= a for a, b in zip(labels, labels[1:])):
+        raise gr.Error("The events must be in swing order, each on a later frame than the one before.")
+    return [int(v) for v in labels]
+
+
+def compare_with_model(labels, auto_crop):
+    """Run the model on the labelled clip and score it against the hand labels."""
+    labels = checked_labels(labels)
+    lab = _state["label"]
+    box = None
+    if auto_crop:
+        try:
+            box, _ = find_crop(lab["path"])
+        except Exception:
+            box = None
+    small, _ = read_small(lab["path"], box)
+    probs = probs_full(_state["model"], frames_to_tensor(small), _state["device"])
+    predicted = [int(p) for p in ordered_events(probs)]
+    tol = tolerance([0, *labels, len(small) - 1])
+    rows, hits = [], 0
+    for name, mine, model in zip(EVENT_NAMES, labels, predicted):
+        ok = abs(model - mine) <= tol
+        hits += ok
+        rows.append([name, mine, model, f"{model - mine:+d}", "yes" if ok else "no"])
+    lab["model"] = {"predicted": predicted, "tolerance": tol, "auto_crop": box is not None}
+    return rows, f"{hits} of 8 events within the tolerance of {tol} frame(s), which is set from your Address and Impact labels."
+
+
+def save_labels(labels, name):
+    labels = checked_labels(labels)
+    lab = _state["label"]
+    name = re.sub(r"[^A-Za-z0-9_-]+", "-", name or "").strip("-")
+    if not name:
+        raise gr.Error("Give the clip a name.")
+    LABEL_DIR.mkdir(exist_ok=True)
+    out = LABEL_DIR / f"{name}.json"
+    record = {"name": name, "frames": len(lab["frames"]), "fps": round(lab["fps"], 3),
+              "event_names": EVENT_NAMES, "events": labels, "model": lab["model"]}
+    out.write_text(json.dumps(record, indent=2) + "\n")
+    return f"Saved to `{out}`" + ("" if lab["model"] else " (labels only; press Compare first to store the model's answer too).")
+
+
+def label_tab():
+    gr.Markdown(
+        "Step through a clip and mark the frame of each event yourself. Label **before** "
+        "comparing, so the model's answer does not steer you. Definitions: *Address* last frame "
+        "before the club moves; *Toe-up* shaft parallel to the ground going back; *Mid-backswing* "
+        "lead arm parallel going back; *Top* club changes direction; *Mid-downswing* lead arm "
+        "parallel coming down; *Impact* club meets ball; *Mid-follow-through* shaft parallel after "
+        "impact; *Finish* last frame before the final pose relaxes."
+    )
+    labels = gr.State([None] * NUM_EVENTS)
+    with gr.Row():
+        with gr.Column(scale=1):
+            video = gr.Video(label="Swing video", height=220)
+            load = gr.Button("Load for labelling", variant="primary")
+            info = gr.Markdown()
+            table = gr.Dataframe(headers=["Event", "Your frame"], value=label_rows([None] * NUM_EVENTS), interactive=False)
+        with gr.Column(scale=2):
+            frame = gr.Image(label="Current frame", height=440, interactive=False)
+            slider = gr.Slider(0, 1, value=0, step=1, label="Frame", interactive=False)
+            with gr.Row():
+                steps = [(gr.Button(text, size="sm", min_width=50), d) for text, d in
+                         (("-10", -10), ("-1", -1), ("+1", 1), ("+10", 10))]
+            gr.Markdown("Mark the current frame as:")
+            with gr.Row():
+                marks = [gr.Button(n, size="sm", min_width=50) for n in EVENT_NAMES[:4]]
+            with gr.Row():
+                marks += [gr.Button(n, size="sm", min_width=50) for n in EVENT_NAMES[4:]]
+    with gr.Row():
+        auto_crop = gr.Checkbox(value=True, label="Auto-crop around the golfer")
+        compare = gr.Button("Compare with model")
+        name = gr.Textbox(label="Clip name", scale=2)
+        save = gr.Button("Save labels")
+    result = gr.Markdown()
+    scored = gr.Dataframe(headers=["Event", "Yours", "Model", "Error (frames)", "Within tolerance"], interactive=False)
+
+    load.click(load_for_labelling, video, [slider, frame, labels, table, name, info])
+    slider.change(show_frame, slider, frame, show_progress="hidden")
+    for button, delta in steps:
+        button.click(partial(step_frame, delta), slider, slider, show_progress="hidden")
+    for k, button in enumerate(marks):
+        button.click(partial(mark_event, k), [slider, labels], [labels, table], show_progress="hidden")
+    compare.click(compare_with_model, [labels, auto_crop], [scored, result])
+    save.click(save_labels, [labels, name], result)
+
+
 def build() -> gr.Blocks:
     with gr.Blocks(title="Golf swing key frames") as demo:
         gr.Markdown(
@@ -222,6 +368,9 @@ def build() -> gr.Blocks:
             up_plot = gr.Plot(label="Event probabilities over time")
             crop_view = gr.Image(label="What the model looked at", height=260, interactive=False)
             run.click(on_upload, [video, auto_crop], [up_gallery, up_plot, up_table, crop_view, crop_note])
+
+        with gr.Tab("Label a video"):
+            label_tab()
 
         if _state.get("val"):
             with gr.Tab("GolfDB validation clips"):
