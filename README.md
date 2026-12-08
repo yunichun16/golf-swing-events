@@ -66,6 +66,9 @@ Validation on GolfDB split 1 (350 clips). Full training histories are in `result
 | GolfDB repo reference, no augmentation | 2,000 x 22 | 71.5% | - |
 | GolfDB paper, with augmentation | 2,000 x 22 | 76.1% | - |
 
+Second fold (split 2 held out, same settings): baseline 71.1%, motion + augmentation
+79.6%, a gain of 8.5 points on both folds.
+
 Single seed per run. Error breakdowns: `uv run python -m swingseq.analyze runs/<name>/model.pt`.
 
 ## Auto-crop check
