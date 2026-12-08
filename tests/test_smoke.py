@@ -89,3 +89,18 @@ def test_soft_targets_and_loss():
     hard = torch.nn.functional.cross_entropy(logits, labels, weight=weights)
     onehot = torch.nn.functional.one_hot(labels, NUM_EVENTS + 1).float()
     assert torch.allclose(soft_cross_entropy(logits, onehot, weights), hard, atol=1e-5)
+
+
+def test_choose_golfer_and_square_crop():
+    from swingseq.crop import choose_golfer, padded_square
+
+    golfer = np.array([500.0, 200, 600, 500])
+    frames = [np.array([golfer + i, [50, 300, 80, 380]]) for i in range(8)]  # golfer + small bystander
+    frames[3] = np.array([[1000.0, 100, 1200, 700]])  # one frame where someone walks past, larger
+    frames.append(np.zeros((0, 4)))  # one frame with nobody
+    box = choose_golfer(frames)
+    assert box is not None and box[0] >= 500 and box[2] <= 608  # the passer-by is ignored
+    x1, y1, x2, y2 = padded_square(box, 1280, 720)
+    assert x2 - x1 == y2 - y1 and 0 <= x1 and x2 <= 1280 and 0 <= y1 and y2 <= 720
+    assert x1 < 500 and x2 > 608  # room for the club
+    assert choose_golfer([np.zeros((0, 4))] * 9) is None

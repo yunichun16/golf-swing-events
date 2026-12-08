@@ -15,7 +15,9 @@ MobileNetV2 + temporal model trained in PyTorch on GolfDB.
 
 Upload a video of one swing and get the 8 key frames, their timestamps and the
 model's probability curves. Trained weights are included (`weights/swingnet-motion.pt`),
-so this works straight after `uv sync` with no data download. If GolfDB is set up
+so this works straight after `uv sync` with no data download. With auto-crop on
+(the default), a pretrained person detector finds the golfer and crops the video
+first; its weights (74 MB) are downloaded by torchvision on first use. If GolfDB is set up
 (below), a second tab runs the model on held-out clips next to the human labels.
 
 ## Data
@@ -54,6 +56,19 @@ Validation on GolfDB split 1 (350 clips). Full training histories are in `result
 | GolfDB paper, with augmentation | 2,000 x 22 | 76.1% | - |
 
 Single seed per run. Error breakdowns: `uv run python -m swingseq.analyze runs/<name>/model.pt`.
+
+## Auto-crop check
+
+    uv run python -m swingseq.crop_eval --clips 60
+
+GolfDB has no uncropped videos, so this pastes 60 validation clips into 1280x720
+frames with the golfer small, then runs the best model three ways.
+
+| Input | PCE |
+|---|---|
+| Original GolfDB clip | 80.6% |
+| Golfer small in a wide frame, no crop | 1.0% |
+| Same, with auto-crop | 77.9% |
 
 ## Figures
 

@@ -18,6 +18,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from .analyze import ordered_events, probs_full
+from .crop import golfer_crop
 from .data import EVENT_NAMES, NUM_EVENTS, frames_to_tensor, load_annotations
 from .evaluate import load_checkpoint, pick_device, tolerance
 
@@ -39,8 +40,32 @@ def to_model_frame(frame_rgb: np.ndarray) -> np.ndarray:
     )
 
 
-def read_small(path: str) -> tuple[np.ndarray, float]:
-    """All frames at model size, plus the frame rate."""
+def find_crop(path: str, samples: int = 12):
+    """Look at a few evenly spaced frames and return (crop box or None, a frame showing the box)."""
+    cap = cv2.VideoCapture(path)
+    total = int(min(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0, MAX_FRAMES))
+    wanted = set(np.linspace(0, max(total - 1, 0), samples).astype(int).tolist())
+    frames, i = [], 0
+    while i <= max(wanted):
+        ok, frame = cap.read()
+        if not ok:
+            break
+        if i in wanted:
+            frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        i += 1
+    cap.release()
+    if not frames:
+        return None, None
+    box = golfer_crop(frames, _state["device"])
+    shown = frames[0].copy()
+    if box is not None:
+        thick = max(2, shown.shape[1] // 300)
+        cv2.rectangle(shown, box[:2], box[2:], (244, 114, 48), thick)
+    return box, shown
+
+
+def read_small(path: str, box=None) -> tuple[np.ndarray, float]:
+    """All frames at model size (cropped to `box` first, if given), plus the frame rate."""
     cap = cv2.VideoCapture(path)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     frames = []
@@ -48,14 +73,17 @@ def read_small(path: str) -> tuple[np.ndarray, float]:
         ok, frame = cap.read()
         if not ok:
             break
-        frames.append(to_model_frame(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)))
+        frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        if box is not None:
+            frame = frame[box[1] : box[3], box[0] : box[2]]
+        frames.append(to_model_frame(frame))
     cap.release()
     if len(frames) < NUM_EVENTS:
         raise gr.Error("Could not read enough frames from that video.")
     return np.stack(frames), fps
 
 
-def read_selected(path: str, wanted: list[int]) -> dict[int, np.ndarray]:
+def read_selected(path: str, wanted: list[int], box=None) -> dict[int, np.ndarray]:
     """The chosen frames at the video's own resolution."""
     cap = cv2.VideoCapture(path)
     out, i, last = {}, 0, max(wanted)
@@ -64,7 +92,8 @@ def read_selected(path: str, wanted: list[int]) -> dict[int, np.ndarray]:
         if not ok:
             break
         if i in wanted:
-            out[i] = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            out[i] = frame if box is None else frame[box[1] : box[3], box[0] : box[2]]
         i += 1
     cap.release()
     return out
@@ -90,12 +119,12 @@ def probability_plot(probs: np.ndarray, predicted: np.ndarray, truth: list[int] 
     return fig
 
 
-def analyse(path: str, truth_events: list[int] | None = None):
+def analyse(path: str, truth_events: list[int] | None = None, box=None):
     """Run the model on one video file -> (gallery items, plot, summary table)."""
-    small, fps = read_small(path)
+    small, fps = read_small(path, box)
     probs = probs_full(_state["model"], frames_to_tensor(small), _state["device"])
     predicted = ordered_events(probs)
-    full = read_selected(path, [int(p) for p in predicted])
+    full = read_selected(path, [int(p) for p in predicted], box)
 
     truth = truth_events[1:-1] if truth_events else None
     tol = tolerance(truth_events) if truth_events else None
@@ -136,10 +165,21 @@ def browser_preview(path: Path) -> str | None:
     return str(out)
 
 
-def on_upload(video_path):
+def on_upload(video_path, auto_crop):
     if not video_path:
         raise gr.Error("Upload a video first.")
-    return analyse(video_path)
+    box, shown, note = None, None, "Auto-crop is off: the whole frame was used."
+    if auto_crop:
+        try:
+            box, shown = find_crop(video_path)
+        except Exception as err:  # e.g. detector weights could not be downloaded
+            note = f"Auto-crop was skipped ({type(err).__name__}); the whole frame was used."
+        else:
+            if box is not None:
+                note = "Cropped to the golfer (orange box) before finding the key frames."
+            else:
+                note = "No crop applied: no golfer was found, or the golfer already fills the frame."
+    return (*analyse(video_path, box=box), shown, note)
 
 
 def on_sample(clip_id):
@@ -165,19 +205,23 @@ def build() -> gr.Blocks:
         with gr.Tab("Your video"):
             gr.Markdown(
                 "Upload a clip of **one swing**, trimmed to start shortly before the golfer "
-                "moves and end at the finish, with the golfer filling most of the frame. "
+                "moves and end at the finish. With auto-crop on, the golfer is found and cropped "
+                "for you; the camera should stay still. "
                 f"Only the first {MAX_FRAMES} frames are used."
             )
             with gr.Row():
                 video = gr.Video(label="Swing video", height=320)
                 with gr.Column():
+                    auto_crop = gr.Checkbox(value=True, label="Auto-crop around the golfer")
                     run = gr.Button("Find key frames", variant="primary")
+                    crop_note = gr.Markdown()
                     up_table = gr.Dataframe(
                         headers=["Event", "Frame", "Time (s)", "Peak probability"], interactive=False
                     )
             up_gallery = gr.Gallery(label="Key frames", columns=4, height="auto", object_fit="contain")
             up_plot = gr.Plot(label="Event probabilities over time")
-            run.click(on_upload, video, [up_gallery, up_plot, up_table])
+            crop_view = gr.Image(label="What the model looked at", height=260, interactive=False)
+            run.click(on_upload, [video, auto_crop], [up_gallery, up_plot, up_table, crop_view, crop_note])
 
         if _state.get("val"):
             with gr.Tab("GolfDB validation clips"):

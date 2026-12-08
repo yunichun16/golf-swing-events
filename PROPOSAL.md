@@ -36,7 +36,17 @@ aimed at the same two events, made the model worse.
 A Gradio web demo is working: upload a swing video and get the 8 key frames,
 their timestamps and the model's probability curves.
 
-**Remaining work.** The written report, and if time allows an automatic crop
-around the golfer so the demo handles uncropped phone videos better.
+**Remaining work.**
+
+1. *Automatic cropping for the demo.* The model was trained on clips cropped
+   tightly around the golfer, and its predictions shift when the golfer is small
+   in the frame, as in most phone videos. I am adding a person detector that
+   finds the golfer and crops before the model runs.
+2. *Testing on my own videos.* Running the demo on swing videos I record myself,
+   to see how the model behaves outside the benchmark.
+3. *Checking the main result.* Each model has been trained once and evaluated on
+   one of the dataset's four folds. If time allows, I will repeat the baseline
+   and the best model on a second fold.
+4. *The written report.*
 
 **Tools.** Developed with Claude Code; all work is tracked in git.
