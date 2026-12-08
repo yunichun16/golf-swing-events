@@ -33,20 +33,20 @@ defined by motion starting and stopping. Adding frame differences as a second
 input, with augmentation, raised them to 42% and 45%. Soft training labels,
 aimed at the same two events, made the model worse.
 
+The main gain repeated on a second fold: with fold 2 held out, the baseline
+scored 71.1% and the motion model with augmentation 79.6%, the same 8.5-point
+improvement as on fold 1.
+
 A Gradio web demo is working: upload a swing video and get the 8 key frames,
-their timestamps and the model's probability curves.
+their timestamps and the model's probability curves. Because the model expects
+the golfer to fill the frame, the demo first finds the golfer with a pretrained
+person detector and crops to them. On a synthetic test with the golfer small in
+a wide frame, this raised accuracy from 1.0% to 77.9% (80.6% on the original
+clips). The demo also has a labelling tab, which I used to hand-label three of
+my own phone videos; the model placed 15 of 24 events within one frame of my
+labels, with the misses concentrated on Address and Finish.
 
-**Remaining work.**
-
-1. *Automatic cropping for the demo.* The model was trained on clips cropped
-   tightly around the golfer, and its predictions shift when the golfer is small
-   in the frame, as in most phone videos. I am adding a person detector that
-   finds the golfer and crops before the model runs.
-2. *Testing on my own videos.* Running the demo on swing videos I record myself,
-   to see how the model behaves outside the benchmark.
-3. *Checking the main result.* Each model has been trained once and evaluated on
-   one of the dataset's four folds. If time allows, I will repeat the baseline
-   and the best model on a second fold.
-4. *The written report.*
+**Remaining work.** The written report, and labelling a few more of my own
+clips if time allows.
 
 **Tools.** Developed with Claude Code; all work is tracked in git.
