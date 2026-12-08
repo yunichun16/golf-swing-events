@@ -22,16 +22,21 @@ standard one, the percentage of events placed within a small tolerance (PCE).
 |---|---|
 | Baseline, reproducing the paper's setting | 71.9% |
 | + flip and affine augmentation | 73.2% |
-| + motion input (frame differences) | 80.4% |
+| + motion input (frame differences) | 77.3% |
+| + motion input and augmentation | 80.4% |
+| + motion input, augmentation and soft labels | 76.6% |
 
 An error analysis of the baseline showed that almost all the lost accuracy was
 on Address and Finish (about 20% each, against about 90% for the other six
 events). These are the moments where the golfer is nearly still, and they are
 defined by motion starting and stopping. Adding frame differences as a second
-input raised them to 42% and 45%.
+input, with augmentation, raised them to 42% and 45%. Soft training labels,
+aimed at the same two events, made the model worse.
 
-**Remaining work.** An ablation of the motion input, softer training labels for
-the ambiguous events, a web demo (upload a swing video, get the 8 key frames),
-and the report.
+A Gradio web demo is working: upload a swing video and get the 8 key frames,
+their timestamps and the model's probability curves.
+
+**Remaining work.** The written report, and if time allows an automatic crop
+around the golfer so the demo handles uncropped phone videos better.
 
 **Tools.** Developed with Claude Code; all work is tracked in git.
