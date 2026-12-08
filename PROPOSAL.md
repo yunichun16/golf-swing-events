@@ -43,7 +43,7 @@ the golfer to fill the frame, the demo first finds the golfer with a pretrained
 person detector and crops to them. On a synthetic test with the golfer small in
 a wide frame, this raised accuracy from 1.0% to 77.9% (80.6% on the original
 clips). The demo also has a labelling tab, which I used to hand-label three of
-my own phone videos; the model placed 15 of 24 events within one frame of my
+my own phone videos; the model placed 18 of 24 events within one frame of my
 labels, with the misses concentrated on Address and Finish.
 
 **Remaining work.** The written report, and labelling a few more of my own
