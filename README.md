@@ -50,7 +50,12 @@ Known label oddity: video 677 has Impact one frame after Mid-follow-through.
 ## Train and evaluate
 
     uv run swingseq-train --name baseline
-    uv run swingseq-eval runs/baseline/model.pt
+    uv run swingseq-train --name motion-aug --motion --flip --affine    # best model
+    uv run swingseq-eval runs/motion-aug/model.pt
+
+Add `--split 2` to hold out a different fold, and `--label-sigma 0.75` for the
+soft-label run. One run is 11,000 iterations at batch size 4, about one to two
+hours on an Apple M1 Pro (MPS).
 
 ## Results
 
@@ -69,6 +74,12 @@ Validation on GolfDB split 1 (350 clips). Full training histories are in `result
 Second fold (split 2 held out, same settings): baseline 71.1%, motion + augmentation
 79.6%, a gain of 8.5 points on both folds.
 
+![Accuracy by event, baseline and best model](figures/fig2_per_event.png)
+
+Most of the gain is at Address and Finish, the two events where the golfer is
+nearly still and a single frame says little; the motion stream is what helps there.
+Soft labels made things worse.
+
 Single seed per run. Error breakdowns: `uv run python -m swingseq.analyze runs/<name>/model.pt`.
 
 ## Auto-crop check
@@ -84,6 +95,31 @@ frames with the golfer small, then runs the best model three ways.
 | Golfer small in a wide frame, no crop | 1.0% |
 | Same, with auto-crop | 77.9% |
 
+## Own phone videos
+
+Three of my own phone clips, labelled by hand in the demo's labelling tab
+(`labels/*.json`, scores in `results/own-clips.json`): the model places 18 of 24
+events within one frame of my labels. Toe-up, mid-backswing, top, impact and
+mid-follow-through are right on all three clips, mid-downswing on two, address
+on one and finish on none, the same pattern as on GolfDB.
+
 ## Figures
 
     uv run python -m swingseq.figures     # redraws figures/*.png from results/
+
+## Layout
+
+    src/swingseq/   data.py, model.py, train.py, evaluate.py, analyze.py   training and evaluation
+                    crop.py, crop_eval.py                                  auto-crop and its check
+                    app.py, label_eval.py                                  demo, labelling and scoring
+                    download.py, prepare.py, figures.py                    data and figures
+    weights/        trained best model (motion + augmentation, fold 1)
+    results/        training histories and evaluation outputs
+    labels/         hand labels for my own clips
+    PROPOSAL.md     proposal and progress statement
+
+## Citation
+
+McNally, W., Vats, K., Pinto, T., Dulhanty, C., McPhee, J., Wong, A. (2019).
+GolfDB: A Video Database for Golf Swing Sequencing. CVPR Workshops.
+https://arxiv.org/abs/1903.06528
